@@ -33,6 +33,8 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
 
 **目标：** 确定需要查找的法律法规，并收集法条原文件。
 
+> **跳过条件：** 如果用户已准备好法条原文件并提供了文件夹路径，可直接跳过阶段二，进入阶段三。
+
 1. AI 基于对法律问题的理解，给出建议查找的法律法规清单，包括：
    - 相关法律
    - 相关行政法规
@@ -42,7 +44,8 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
 2. AI 告知用户：将找到的法条原文件保存到一个文件夹中，支持以下格式：
    - `.txt` — 纯文本
    - `.docx` — Word 文档
-   - `.pdf` — PDF 文件
+   - `.pdf` — PDF 文件（注：**扫描件** pypdf 无法提取文字，需先用 `/paddleocr-ocr` skill 进行 OCR 处理后再传入）
+   - `.md` — Markdown（直接使用，无需转换）
 3. AI 询问用户文件夹路径
 4. 用户收集文件后告知文件夹路径，进入阶段三
 
@@ -55,7 +58,7 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
    ```bash
    pip install python-docx pypdf
    ```
-3. 执行转换脚本，将 txt/docx/pdf 文件批量转为 md：
+3. 执行转换脚本，将 txt/docx/pdf 文件批量转为 md（已是 .md 的文件自动直通）：
    ```bash
    python scripts/convert_to_md.py <文件夹路径>
    ```
@@ -107,6 +110,7 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
 **步骤二：派发 sub-agent**
 1. 为每组文件派发一个 sub-agent（使用 Agent 工具，在同一消息中并行启动多个 agent）
 2. 每个 sub-agent 的任务指令模板：
+
    ```
    你是一个法律条文核查 sub-agent。请对以下法规文件执行逐条穷举核查。
 
@@ -121,7 +125,7 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
    1. 读取上述所有 md 文件
    2. 对每条条款，判断与法律问题的关联性
    3. 标注牵强程度：高度相关 / 较强关联 / 一般关联 / 较弱关联 / 不相关
-   4. 每条记录：source（法规名）、article（条款号）、original_text（原文）、relevance、plausibility、reason（理由）
+   4. 每条记录：source（法规名）、article（条款号）、original_text（原文）、plausibility（牵强程度）、reason（理由）
    5. 较短法规（≤30条）每条都要有显式结论
    6. 较长法规（>30条）可按章节分组，但需说明跳过理由
    7. "较弱关联"也必须列出，不能丢弃
@@ -131,7 +135,15 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
    {
        "legal_question": "{legal_question}",
        "sources": [...],
-       "analyses": [...],
+       "analyses": [
+           {
+               "source": "《XX法》",
+               "article": "第X条",
+               "original_text": "法条原文...",
+               "plausibility": "高度相关",
+               "reason": "分析理由..."
+           }
+       ],
        "conclusion": "本组法规的核查结论"
    }
    注意：JSON 文本中不要使用 ASCII 双引号，法条原文中的引号用中文引号「」替代。
@@ -164,33 +176,30 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
 1. 准备 JSON 格式数据文件：
    - **单 agent 模式（≤10 文件）**：主 agent 直接整理核查结果为 JSON
    - **并行模式（>10 文件）**：使用 `merge_results.py` 合并所有 sub-agent 的 JSON 结果
-     ```bash
-     python scripts/merge_results.py group1.json group2.json ... --output merged_analysis.json
-     ```
 
-   JSON 数据格式：
-   ```json
-   {
-       "legal_question": "法律问题概述文本",
-       "sources": ["《XX法》", "《YY条例》"],
-       "analyses": [
-           {
-               "source": "《XX法》",
-               "article": "第X条",
-               "original_text": "法条原文内容...",
-               "relevance": "高度相关",
-               "plausibility": "高度相关",
-               "reason": "分析理由..."
-           }
-       ],
-       "conclusion": "综合结论文本"
-   }
-   ```
+   JSON 数据格式详见 `references/json_schema.md`，字段摘要：
+
+   | 字段 | 说明 |
+   |------|------|
+   | `legal_question` | 法律问题概述 |
+   | `sources` | 法律渊源名称列表 |
+   | `analyses[].source` | 法规名称 |
+   | `analyses[].article` | 条款编号 |
+   | `analyses[].original_text` | 法条原文（引号用「」） |
+   | `analyses[].plausibility` | 牵强程度（五级之一） |
+   | `analyses[].reason` | 分析理由 |
+   | `conclusion` | 综合结论 |
 
 2. 执行报告生成脚本：
    ```bash
+   # 完整报告（含不相关条款）
    python scripts/generate_report.py <分析数据JSON文件> --output <输出路径.docx>
+
+   # 完整报告（含不相关条款，用于存档）
+   python scripts/generate_report.py <分析数据JSON文件> --output <输出路径.docx> --all
    ```
+
+   默认输出**精简报告**（仅含高度相关至较弱关联），加 `--all` 输出完整版。
 
 3. 报告包含以下部分：
    - 标题页（含生成日期）
@@ -204,7 +213,7 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
 
 **JSON 数据生成注意事项：**
 - 生成 JSON 数据时，推荐使用 Python 的 `json.dump()` 函数写入文件，确保引号自动转义
-- 如手写 JSON，法条原文中的引号应使用中文书名号《》或中文引号「」，避免使用 ASCII 双引号 `"`，否则会导致 JSON 解析错误
+- 如手写 JSON，法条原文中的引号应使用中文书名号《》或中文引号「」，避免使用 ASCII 双引号 `"`
 - 示例（推荐做法）：
   ```python
   import json
@@ -219,8 +228,9 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
 
 法条原文件批量转 Markdown 工具。
 
-- **输入：** 包含 txt/docx/pdf 文件的文件夹路径
+- **输入：** 包含 txt/docx/pdf/md 文件的文件夹路径
 - **输出：** 转换后的 md 文件保存在输入文件夹下的 `md_output/` 子目录
+- **特性：** .md 文件直通复制；DOCX 支持段落和表格提取；TXT 支持 UTF-8/GBK/GB2312/Big5 多编码
 - **用法：**
   ```bash
   python scripts/convert_to_md.py <文件夹路径> [--output <输出目录>]
@@ -232,11 +242,12 @@ Lawsort 是一个系统化的法律问题调查工具，通过五阶段工作流
 Word 分析报告生成器。
 
 - **输入：** JSON 格式的分析数据文件
-- **输出：** 格式化的 .docx 报告
+- **输出：** 格式化的 .docx 报告（含页码、列宽优化表格）
 - **用法：**
   ```bash
-  python scripts/generate_report.py <数据JSON文件> [--output <输出docx路径>]
+  python scripts/generate_report.py <数据JSON文件> [--output <输出docx路径>] [--exclude-unrelated]
   ```
+- **选项：** `--exclude-unrelated` 排除不相关条款，生成精简报告
 - **依赖：** python-docx
 
 ### scripts/merge_results.py
@@ -257,7 +268,7 @@ Word 分析报告生成器。
 
 ### references/exhaustive_check.md
 
-逐条穷举核查法的完整说明文档，包含核查参数、执行步骤、输出格式和质量控制要求。在阶段四执行核查时加载此文件获取详细指导。
+逐条穷举核查法的完整说明文档，包含核查参数、执行步骤、输出 JSON 格式和质量控制要求。在阶段四执行核查时加载此文件获取详细指导。
 
 ## 典型使用示例
 

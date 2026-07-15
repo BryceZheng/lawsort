@@ -2,8 +2,9 @@
 """
 Lawsort - 法条原文件转 Markdown 工具
 
-将指定文件夹中的 txt / docx / pdf 法条原文件批量转换为 Markdown 格式。
+将指定文件夹中的 txt / docx / pdf / md 法条原文件批量转换为 Markdown 格式。
 转换后的 .md 文件保存在同目录下的 md_output/ 子文件夹中。
+已是 .md 格式的文件直接复制到输出目录，无需转换。
 
 用法:
     python convert_to_md.py <文件夹路径> [--output <输出目录>]
@@ -17,14 +18,13 @@ Lawsort - 法条原文件转 Markdown 工具
 """
 
 import sys
-import os
+import shutil
 import argparse
 from pathlib import Path
 
 
 def convert_txt_to_md(txt_path):
-    """将 txt 文件内容转为 markdown（基本保持原样，仅添加标题层级）。"""
-    # 尝试多种编码，兼容中文法条文件常见的 GBK/GB2312 编码
+    """将 txt 文件内容转为 markdown。"""
     encodings = ["utf-8", "gbk", "gb2312", "big5", "latin-1"]
     content = None
     for enc in encodings:
@@ -39,14 +39,12 @@ def convert_txt_to_md(txt_path):
         print(f"  错误: 无法解码文件 {txt_path.name}，请确认文件编码")
         return None
 
-    # 如果文件名第一行不是标题，用文件名作为一级标题
     filename = txt_path.stem
-    md_content = f"# {filename}\n\n{content}"
-    return md_content
+    return f"# {filename}\n\n{content}"
 
 
 def convert_docx_to_md(docx_path):
-    """将 docx 文件内容转为 markdown。"""
+    """将 docx 文件内容转为 markdown，包含段落与表格。"""
     try:
         from docx import Document
     except ImportError:
@@ -56,6 +54,7 @@ def convert_docx_to_md(docx_path):
     doc = Document(str(docx_path))
     lines = []
 
+    # 段落处理
     for para in doc.paragraphs:
         text = para.text.strip()
         if not text:
@@ -64,24 +63,32 @@ def convert_docx_to_md(docx_path):
 
         style_name = para.style.name.lower() if para.style else ""
 
-        # 根据段落样式映射为 markdown 标题层级
-        if "heading 1" in style_name or "title" in style_name:
+        # 同时匹配英文样式名（"heading 1"）和中文样式名（"标题 1"）
+        if any(s in style_name for s in ("heading 1", "标题 1", "title", "标题")):
             lines.append(f"# {text}")
-        elif "heading 2" in style_name:
+        elif any(s in style_name for s in ("heading 2", "标题 2")):
             lines.append(f"## {text}")
-        elif "heading 3" in style_name:
+        elif any(s in style_name for s in ("heading 3", "标题 3")):
             lines.append(f"### {text}")
-        elif "heading 4" in style_name:
+        elif any(s in style_name for s in ("heading 4", "标题 4")):
             lines.append(f"#### {text}")
-        elif "heading 5" in style_name:
+        elif any(s in style_name for s in ("heading 5", "标题 5")):
             lines.append(f"##### {text}")
-        elif "heading 6" in style_name:
+        elif any(s in style_name for s in ("heading 6", "标题 6")):
             lines.append(f"###### {text}")
         elif "list" in style_name:
             lines.append(f"- {text}")
         else:
             lines.append(text)
 
+        lines.append("")
+
+    # 表格处理（置于段落之后，保留表格内容）
+    for table in doc.tables:
+        for row in table.rows:
+            cells = [cell.text.strip().replace("\n", " ") for cell in row.cells]
+            if any(cells):
+                lines.append(" | ".join(cells))
         lines.append("")
 
     return "\n".join(lines)
@@ -116,20 +123,25 @@ def convert_pdf_to_md(pdf_path):
             lines.append(text)
 
     if not lines:
-        print(f"  警告: PDF 文件 {pdf_path.name} 未提取到文本（可能是扫描件）")
+        print(f"  警告: PDF 文件 {pdf_path.name} 未提取到文本（可能是扫描件，请先进行 OCR 处理）")
         return None
 
-    # 添加文件名作为标题
     filename = pdf_path.stem
-    md_content = f"# {filename}\n\n" + "\n".join(lines)
-    return md_content
+    return f"# {filename}\n\n" + "\n".join(lines)
 
 
 def convert_file(file_path, output_dir):
     """转换单个文件为 markdown 格式。"""
     suffix = file_path.suffix.lower()
-    md_content = None
 
+    # .md 文件直接复制
+    if suffix == ".md":
+        dest = output_dir / file_path.name
+        shutil.copy2(file_path, dest)
+        print(f"  复制（已是 Markdown）: {file_path.name}")
+        return True
+
+    md_content = None
     if suffix == ".txt":
         md_content = convert_txt_to_md(file_path)
     elif suffix == ".docx":
@@ -144,19 +156,17 @@ def convert_file(file_path, output_dir):
         print(f"  转换失败: {file_path.name}")
         return False
 
-    # 写入输出文件
-    md_filename = file_path.stem + ".md"
-    md_path = output_dir / md_filename
+    md_path = output_dir / (file_path.stem + ".md")
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(md_content)
 
-    print(f"  转换成功: {file_path.name} -> {md_filename}")
+    print(f"  转换成功: {file_path.name} -> {md_path.name}")
     return True
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="将法条原文件 (txt/docx/pdf) 批量转换为 Markdown 格式"
+        description="将法条原文件 (txt/docx/pdf/md) 批量转换为 Markdown 格式"
     )
     parser.add_argument("input_dir", help="包含法条原文件的文件夹路径")
     parser.add_argument(
@@ -169,28 +179,21 @@ def main():
         print(f"错误: 文件夹不存在或不是目录: {input_dir}")
         sys.exit(1)
 
-    # 确定输出目录
-    if args.output:
-        output_dir = Path(args.output).resolve()
-    else:
-        output_dir = input_dir / "md_output"
+    output_dir = Path(args.output).resolve() if args.output else input_dir / "md_output"
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # 支持的文件类型
-    supported_extensions = {".txt", ".docx", ".pdf"}
+    supported_extensions = {".txt", ".docx", ".pdf", ".md"}
 
-    # 查找所有支持的文件
     files = [
-        f
-        for f in input_dir.iterdir()
+        f for f in input_dir.iterdir()
         if f.is_file() and f.suffix.lower() in supported_extensions
     ]
 
     if not files:
-        print(f"未在 {input_dir} 中找到 txt/docx/pdf 文件")
+        print(f"未在 {input_dir} 中找到 txt/docx/pdf/md 文件")
         sys.exit(0)
 
-    print(f"找到 {len(files)} 个文件，开始转换...\n")
+    print(f"找到 {len(files)} 个文件，开始处理...\n")
 
     success_count = 0
     fail_count = 0
@@ -201,7 +204,7 @@ def main():
         else:
             fail_count += 1
 
-    print(f"\n转换完成: 成功 {success_count} 个, 失败 {fail_count} 个")
+    print(f"\n处理完成: 成功 {success_count} 个, 失败/跳过 {fail_count} 个")
     print(f"输出目录: {output_dir}")
 
 

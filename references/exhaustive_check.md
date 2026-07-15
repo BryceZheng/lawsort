@@ -54,7 +54,13 @@
 
 将核查结果整理为 JSON 格式数据，使用 `generate_report.py` 脚本生成 Word 报告。
 
-JSON 数据格式：
+JSON 数据格式（字段说明）：
+- `source`：法规名称，如《XX法》
+- `article`：条款编号，如"第X条"
+- `original_text`：法条原文
+- `plausibility`：牵强程度，取值为上述五类之一
+- `reason`：分析理由
+
 ```json
 {
     "legal_question": "法律问题概述文本",
@@ -64,7 +70,6 @@ JSON 数据格式：
             "source": "《XX法》",
             "article": "第X条",
             "original_text": "法条原文内容...",
-            "relevance": "高度相关",
             "plausibility": "高度相关",
             "reason": "分析理由..."
         }

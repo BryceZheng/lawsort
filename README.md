@@ -7,9 +7,11 @@ Lawsort 是一个 [WorkBuddy](https://www.codebuddy.cn/) 技能（Skill），用
 - **系统化工作流**：五阶段流程，从问题理解到报告生成，步步确认
 - **逐条穷举核查**：内置 Exhaustive Enumeration Check 方法，确保不遗漏任何可能相关的法条
 - **并行处理**：法规文件超过 10 个时，自动分组派发 sub-agent 并行核查，结果自动合并
-- **多格式支持**：自动转换 txt / docx / pdf 法条原文件为 Markdown
+- **多格式支持**：自动转换 txt / docx / pdf 法条原文件为 Markdown；.md 文件直通无需转换
+- **DOCX 表格提取**：转换 Word 文档时同时提取段落和表格内容
 - **牵强程度评估**：对每条法条标注五个等级的适用性评估
-- **一键生成报告**：自动生成格式化的 Word 分析报告
+- **灵活报告模式**：支持完整报告（含不相关条款）和精简报告（仅含关联条款）
+- **页码与列宽优化**：报告自动添加页脚页码，表格列宽按内容合理分配
 
 ## 牵强程度等级
 
@@ -31,7 +33,7 @@ lawsort/
 │   ├── generate_report.py        # Word 分析报告生成器
 │   └── merge_results.py          # 多 sub-agent 结果合并工具
 ├── references/
-│   └── exhaustive_check.md       # 逐条穷举核查法说明
+│   └── exhaustive_check.md       # 逐条穷举核查法说明（含 JSON 格式规范）
 ├── requirements.txt              # Python 依赖
 ├── .gitignore
 ├── LICENSE
@@ -50,7 +52,7 @@ lawsort/
 ### 方式二：从源码安装
 
 ```bash
-git clone https://github.com/<your-username>/lawsort.git
+git clone https://github.com/BryceZheng/lawsort.git
 cp -r lawsort ~/.workbuddy/skills/
 ```
 
@@ -58,12 +60,6 @@ cp -r lawsort ~/.workbuddy/skills/
 
 ```bash
 pip install -r requirements.txt
-```
-
-或手动安装：
-
-```bash
-pip install python-docx pypdf
 ```
 
 ## 使用方法
@@ -75,24 +71,10 @@ pip install python-docx pypdf
 AI 将按照五阶段流程引导完成调查：
 
 1. **理解法律问题** — AI 补充提问，确认理解
-2. **建议法律渊源** — AI 建议查找哪些法规，用户收集法条原文件
+2. **建议法律渊源** — AI 建议查找哪些法规，用户收集法条原文件（如已有文件可跳过此步）
 3. **法条文件转换** — AI 将 txt/docx/pdf 转为 Markdown
 4. **逐条穷举核查** — 逐条判断相关性，标注牵强程度（>10 文件时自动并行处理）
 5. **生成 Word 报告** — 生成包含法条原文和分析的报告
-
-### 并行处理模式
-
-当法规文件数量超过 10 个时，自动启用并行处理：
-
-1. 按每 10 个文件一组进行分组
-2. 为每组派发 sub-agent 并行执行逐条穷举核查
-3. 使用 `merge_results.py` 合并所有 sub-agent 的 JSON 结果
-4. 主 agent 审查合并结果后生成最终报告
-
-```bash
-# 合并多个 sub-agent 的结果
-python scripts/merge_results.py group1.json group2.json group3.json --output merged.json
-```
 
 ### 单独使用脚本
 
@@ -102,15 +84,27 @@ python scripts/merge_results.py group1.json group2.json group3.json --output mer
 python scripts/convert_to_md.py /path/to/legal_docs
 ```
 
-生成分析报告：
+生成分析报告（完整版）：
 
 ```bash
 python scripts/generate_report.py analysis_data.json --output report.docx
 ```
 
+生成分析报告（精简版，排除不相关条款）：
+
+```bash
+python scripts/generate_report.py analysis_data.json --output report.docx --exclude-unrelated
+```
+
+合并多个 sub-agent 的结果：
+
+```bash
+python scripts/merge_results.py group1.json group2.json group3.json --output merged.json
+```
+
 ## JSON 数据格式
 
-`generate_report.py` 接受的 JSON 数据格式：
+`generate_report.py` 接受的 JSON 数据格式（详见 `references/exhaustive_check.md`）：
 
 ```json
 {
@@ -121,7 +115,6 @@ python scripts/generate_report.py analysis_data.json --output report.docx
             "source": "《劳动合同法》",
             "article": "第82条",
             "original_text": "用人单位自用工之日起超过一个月不满一年未与劳动者订立书面劳动合同的，应当向劳动者每月支付二倍的工资。",
-            "relevance": "高度相关",
             "plausibility": "高度相关",
             "reason": "该条款直接规制未签劳动合同的情形..."
         }
@@ -134,7 +127,7 @@ python scripts/generate_report.py analysis_data.json --output report.docx
 
 - Python 3.8+
 - python-docx（Word 文档读写）
-- pypdf（PDF 文本提取）
+- pypdf（PDF 文本提取，不支持扫描件）
 - 跨平台支持：Windows / macOS / Linux
 - txt 文件自动识别 UTF-8 / GBK / GB2312 / Big5 编码
 - Word 报告自动适配系统字体（Windows: SimSun / macOS: PingFang SC / Linux: WenQuanYi）

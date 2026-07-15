@@ -27,9 +27,9 @@ from pathlib import Path
 
 
 def merge_results(data_list):
-    """合并多个分析数据字典。"""
+    """合并多个分析数据字典。返回 (merged, total_articles, level_counts)。"""
     if not data_list:
-        return {}
+        return {}, 0, {}
 
     merged = {
         "legal_question": data_list[0].get("legal_question", ""),
@@ -56,7 +56,6 @@ def merge_results(data_list):
     for i, data in enumerate(data_list):
         conclusion = data.get("conclusion", "").strip()
         if conclusion:
-            # 如果有多个结论，添加分节标记
             if len(data_list) > 1:
                 group_label = f"\n\n--- 第{i+1}组分析结论 ---\n"
                 conclusions.append(group_label + conclusion)
@@ -80,7 +79,6 @@ def expand_file_args(file_args):
     """展开通配符参数，返回实际文件路径列表。"""
     files = []
     for arg in file_args:
-        # 处理通配符
         matched = sorted(glob.glob(arg))
         if matched:
             files.extend(matched)
@@ -108,7 +106,6 @@ def main():
     )
     args = parser.parse_args()
 
-    # 展开通配符
     file_paths = expand_file_args(args.files)
 
     if not file_paths:
@@ -117,7 +114,6 @@ def main():
 
     print(f"找到 {len(file_paths)} 个 JSON 结果文件，开始合并...\n")
 
-    # 读取所有 JSON 文件
     data_list = []
     for fp in file_paths:
         path = Path(fp).resolve()
@@ -139,10 +135,8 @@ def main():
         print("\n错误: 没有有效的 JSON 文件可合并")
         sys.exit(1)
 
-    # 合并
     merged, total_articles, level_counts = merge_results(data_list)
 
-    # 写入合并后的文件
     output_path = Path(args.output).resolve()
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(merged, f, ensure_ascii=False, indent=4)
