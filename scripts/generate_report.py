@@ -56,23 +56,19 @@ def add_page_numbers(doc):
     para.alignment = WD_ALIGN_PARAGRAPH.CENTER
     run = para.add_run()
 
-    for field_type in ("begin", "separate", "end"):
-        if field_type == "begin":
-            fld = OxmlElement("w:fldChar")
-            fld.set(qn("w:fldCharType"), "begin")
-            run._r.append(fld)
-            instr = OxmlElement("w:instrText")
-            instr.set(qn("xml:space"), "preserve")
-            instr.text = " PAGE \\* MERGEFORMAT "
-            run._r.append(instr)
-        elif field_type == "separate":
-            fld = OxmlElement("w:fldChar")
-            fld.set(qn("w:fldCharType"), "separate")
-            run._r.append(fld)
-        else:
-            fld = OxmlElement("w:fldChar")
-            fld.set(qn("w:fldCharType"), "end")
-            run._r.append(fld)
+    fld = OxmlElement("w:fldChar")
+    fld.set(qn("w:fldCharType"), "begin")
+    run._r.append(fld)
+    instr = OxmlElement("w:instrText")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = " PAGE \\* MERGEFORMAT "
+    run._r.append(instr)
+    fld = OxmlElement("w:fldChar")
+    fld.set(qn("w:fldCharType"), "separate")
+    run._r.append(fld)
+    fld = OxmlElement("w:fldChar")
+    fld.set(qn("w:fldCharType"), "end")
+    run._r.append(fld)
 
 
 def create_report(data, output_path, include_all=False):
