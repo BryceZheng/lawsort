@@ -64,7 +64,8 @@ def convert_docx_to_md(docx_path):
         style_name = para.style.name.lower() if para.style else ""
 
         # 同时匹配英文样式名（"heading 1"）和中文样式名（"标题 1"）
-        if any(s in style_name for s in ("heading 1", "标题 1", "title", "标题")):
+        # 注意："标题" 用精确匹配，避免作为子字符串误匹配"标题 2"、"标题 3"等
+        if any(s in style_name for s in ("heading 1", "标题 1", "title")) or style_name == "标题":
             lines.append(f"# {text}")
         elif any(s in style_name for s in ("heading 2", "标题 2")):
             lines.append(f"## {text}")
