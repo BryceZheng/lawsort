@@ -33,7 +33,11 @@ lawsort/
 │   ├── generate_report.py        # Word 分析报告生成器
 │   └── merge_results.py          # 多 sub-agent 结果合并工具
 ├── references/
-│   └── exhaustive_check.md       # 逐条穷举核查法说明（含 JSON 格式规范）
+│   ├── exhaustive_check.md       # 逐条穷举核查法说明
+│   └── json_schema.md            # JSON 数据格式规范（供 sub-agent 和脚本共用）
+├── examples/
+│   ├── sample_analysis.json      # 示例分析数据（可直接传入 generate_report.py 测试）
+│   └── sample_law.md             # 示例法条 Markdown 文件
 ├── requirements.txt              # Python 依赖
 ├── .gitignore
 ├── LICENSE
@@ -84,16 +88,16 @@ AI 将按照五阶段流程引导完成调查：
 python scripts/convert_to_md.py /path/to/legal_docs
 ```
 
-生成分析报告（完整版）：
+生成分析报告（精简版，默认，仅含关联条款）：
 
 ```bash
 python scripts/generate_report.py analysis_data.json --output report.docx
 ```
 
-生成分析报告（精简版，排除不相关条款）：
+生成分析报告（完整版，含不相关条款，用于存档）：
 
 ```bash
-python scripts/generate_report.py analysis_data.json --output report.docx --exclude-unrelated
+python scripts/generate_report.py analysis_data.json --output report.docx --all
 ```
 
 合并多个 sub-agent 的结果：
@@ -104,7 +108,7 @@ python scripts/merge_results.py group1.json group2.json group3.json --output mer
 
 ## JSON 数据格式
 
-`generate_report.py` 接受的 JSON 数据格式（详见 `references/exhaustive_check.md`）：
+`generate_report.py` 接受的 JSON 数据格式（完整规范见 `references/json_schema.md`，示例见 `examples/sample_analysis.json`）：
 
 ```json
 {
@@ -130,7 +134,7 @@ python scripts/merge_results.py group1.json group2.json group3.json --output mer
 - pypdf（PDF 文本提取，不支持扫描件）
 - 跨平台支持：Windows / macOS / Linux
 - txt 文件自动识别 UTF-8 / GBK / GB2312 / Big5 编码
-- Word 报告自动适配系统字体（Windows: SimSun / macOS: PingFang SC / Linux: WenQuanYi）
+- Word 报告自动适配系统字体（Windows: Microsoft YaHei / macOS: PingFang SC / Linux: WenQuanYi）
 
 ## 许可证
 
