@@ -247,11 +247,11 @@ Word 分析报告生成器。
 
 - **输入：** JSON 格式的分析数据文件
 - **输出：** 格式化的 .docx 报告（含页码、列宽优化表格）
+- **默认模式（精简）：** 排除「不相关」条款；加 `--all` 输出完整版（含不相关，适合存档）
 - **用法：**
   ```bash
-  python scripts/generate_report.py <数据JSON文件> [--output <输出docx路径>] [--exclude-unrelated]
+  python scripts/generate_report.py <数据JSON文件> [--output <输出docx路径>] [--all]
   ```
-- **选项：** `--exclude-unrelated` 排除不相关条款，生成精简报告
 - **依赖：** python-docx
 
 ### scripts/merge_results.py
