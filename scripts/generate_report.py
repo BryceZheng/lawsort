@@ -171,7 +171,6 @@ def create_report(data, output_path, include_all=False):
 
             table = doc.add_table(rows=1, cols=4)
             table.style = "Table Grid"
-            table.style = "Table Grid"
             table.alignment = WD_TABLE_ALIGNMENT.CENTER
             table.autofit = False
 
